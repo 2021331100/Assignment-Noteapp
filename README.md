@@ -103,26 +103,16 @@ JWT_EXPIRES_IN=7d
 NODE_ENV=development
 ```
 
-> The project also contains a safe in-memory MongoDB fallback used in restricted environments for testing. The production config should still use the Atlas URI when available.
-
 ## Database Setup
 
 1. Make sure MongoDB is running or your MongoDB Atlas connection string is valid.
-2. The app automatically connects to MongoDB using `MONGODB_URI`.
-3. If the external URI is unavailable, it falls back to a local in-memory MongoDB instance for smoke testing and local verification.
+2. The app connects using `MONGODB_URI`.
 
 ## Authentication and Authorization
 
-### Default admin account
+### Admin account bootstrap
 
-The app creates a default admin automatically on startup if no matching admin user exists. The default credentials are:
-
-```text
-Email: admin@example.com
-Password: Admin@123
-```
-
-These values can be overridden using `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`.
+No default admin email or password is shipped with this repository. To create the first admin account, set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optionally `ADMIN_NAME` as private environment variables in your deployment environment. Use a unique, strong password and never commit these values to Git.
 
 ### JWT usage
 
