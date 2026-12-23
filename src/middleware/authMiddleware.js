@@ -16,11 +16,16 @@ const protect = async (req, res, next) => {
       return next(new AppError('Missing JWT token. Please log in.', 401));
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
     const user = await User.findById(decoded.id).select('-password');
 
     if (!user) {
       return next(new AppError('User no longer exists. Please log in again.', 401));
+    }
+
+    // A token issued before the last password change must stop working.
+    if (user.passwordChangedAt && decoded.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)) {
+      return next(new AppError('Password was changed. Please log in again.', 401));
     }
 
     req.user = user;

@@ -2,9 +2,12 @@ name: Backend CI
 
 on:
   push:
-    branches: [main, production-hardening]
+    branches: [main]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -29,12 +32,13 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
       - name: Run API tests
         run: npm test
         env:
           NODE_ENV: test
-          PORT: 4300
-          MONGODB_URI: mongodb://127.0.0.1:27017/secure_notes_test
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017/secure_notes_test
           JWT_SECRET: ci-only-secret-that-is-long-enough-for-tests-123456
           CORS_ORIGIN: http://localhost:3000
           TRUST_PROXY_HOPS: 0

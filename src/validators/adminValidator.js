@@ -1,5 +1,8 @@
 const AppError = require('../utils/AppError');
 
+// bcrypt ignores everything after 72 bytes, so longer passwords are rejected instead of cut short.
+const isTooLongForBcrypt = (password) => Buffer.byteLength(password, 'utf8') > 72;
+
 const validateAdminCreateUser = (req, res, next) => {
   const { name, email, password, role, interests } = req.body;
 
@@ -13,6 +16,10 @@ const validateAdminCreateUser = (req, res, next) => {
 
   if (!password || typeof password !== 'string' || password.length < 6) {
     return next(new AppError('Password must be at least 6 characters long.', 400));
+  }
+
+  if (password !== undefined && isTooLongForBcrypt(password)) {
+    return next(new AppError('Password cannot be longer than 72 bytes.', 400));
   }
 
   if (role !== undefined && !['user', 'admin'].includes(role)) {
@@ -45,6 +52,10 @@ const validateAdminUpdateUser = (req, res, next) => {
 
   if (password !== undefined && (typeof password !== 'string' || password.length < 6)) {
     return next(new AppError('Password must be at least 6 characters long.', 400));
+  }
+
+  if (password !== undefined && isTooLongForBcrypt(password)) {
+    return next(new AppError('Password cannot be longer than 72 bytes.', 400));
   }
 
   if (role !== undefined && !['user', 'admin'].includes(role)) {

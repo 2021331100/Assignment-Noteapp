@@ -27,7 +27,12 @@ async function createAdmin() {
       rl.question('Enter admin email: ', async (email) => {
         rl.question('Enter new admin password: ', async (password) => {
           try {
-            const existingUser = await User.findOne({ email });
+            if (password.length < 12) {
+              console.log('Admin password must contain at least 12 characters.');
+              return;
+            }
+
+            const existingUser = await User.findOne({ email: email.trim().toLowerCase() });
 
             if (existingUser) {
               console.log('This email already exists!');

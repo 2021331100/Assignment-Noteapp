@@ -4,6 +4,7 @@ const http = require('http');
 const mongoose = require('mongoose');
 const app = require('./src/app');
 const connectDB = require('./src/config/db');
+const { ensureIndexes } = connectDB;
 const validateEnvironment = require('./src/config/validateEnvironment');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -46,6 +47,7 @@ process.on('SIGINT', () => shutdown('SIGINT'));
 const start = async () => {
   validateEnvironment();
   await connectDB();
+  await ensureIndexes();
   server.listen(PORT, '0.0.0.0', () => {
     console.log(JSON.stringify({ level: 'info', event: 'server_started', port: PORT }));
   });

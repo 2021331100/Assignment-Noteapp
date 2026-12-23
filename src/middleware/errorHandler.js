@@ -13,6 +13,11 @@ const errorHandler = (err, req, res, next) => {
     return res.status(400).json({ message: 'Invalid resource ID format.' });
   }
 
+  if (err.name === 'ValidationError') {
+    const message = Object.values(err.errors || {}).map((item) => item.message).join(' ');
+    return res.status(400).json({ message: message || 'Invalid data.' });
+  }
+
   if (err.code === 11000) {
     const field = Object.keys(err.keyPattern || {})[0] || 'field';
     return res.status(409).json({ message: `Duplicate value for ${field}.` });
@@ -29,8 +34,15 @@ const errorHandler = (err, req, res, next) => {
   const statusCode = err.statusCode || 500;
   const message = statusCode === 500 ? 'Internal server error.' : err.message;
 
-  if (process.env.NODE_ENV !== 'production') {
-    console.error('Unhandled error:', err.stack);
+  if (statusCode >= 500) {
+    console.error(JSON.stringify({
+      level: 'error',
+      event: 'request_failed',
+      method: req.method,
+      path: req.path,
+      message: err.message,
+      stack: err.stack,
+    }));
   }
 
   return res.status(statusCode).json({ message });

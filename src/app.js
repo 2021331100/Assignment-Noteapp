@@ -12,6 +12,7 @@ const noteRoutes = require('./routes/noteRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const userRoutes = require('./routes/userRoutes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
+const AppError = require('./utils/AppError');
 
 const app = express();
 
@@ -32,14 +33,13 @@ if (process.env.NODE_ENV === 'production' && allowedOrigins.length === 0) {
 }
 
 app.use(helmet({
-  contentSecurityPolicy: false,
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
 
 app.use(cors({
   origin(origin, callback) {
     if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    return callback(new Error('Origin is not allowed by CORS.'));
+    return callback(new AppError('Origin is not allowed by CORS.', 403));
   },
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
@@ -63,6 +63,13 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
+// Express 5 leaves req.body undefined when no body is sent. Normalise it so the
+// validators answer 400 instead of failing with a 500.
+app.use((req, res, next) => {
+  if (req.body === null || typeof req.body !== 'object' || Array.isArray(req.body)) req.body = {};
+  next();
+});
+
 app.get('/health', (req, res) => {
   const databaseReady = mongoose.connection.readyState === 1;
   return res.status(databaseReady ? 200 : 503).json({
@@ -71,15 +78,25 @@ app.get('/health', (req, res) => {
   });
 });
 
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: Number(process.env.API_RATE_LIMIT_MAX) || 600,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many requests. Please try again later.' },
+});
+
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  limit: Number(process.env.AUTH_RATE_LIMIT_MAX) || 10,
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: 'Too many authentication attempts. Please try again later.' },
 });
 
-app.use('/api/auth', authLimiter);
+app.use('/api', apiLimiter);
+// Only the endpoints that accept a password get the strict limit; /api/auth/me does not.
+app.use(['/api/auth/login', '/api/auth/register'], authLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/notes', noteRoutes);
 app.use('/api/admin', adminRoutes);

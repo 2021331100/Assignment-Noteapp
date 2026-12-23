@@ -1,5 +1,5 @@
 {
-  "name": "assignment",
+  "name": "secure-notes-api",
   "version": "1.0.0",
   "description": "Secure note-taking REST API",
   "main": "server.js",
@@ -9,9 +9,17 @@
     "seed:admin": "node src/config/seedAdmin.js",
     "test": "node --test tests/api.test.js"
   },
-  "keywords": ["express", "mongodb", "notes", "rest-api"],
+  "keywords": [
+    "express",
+    "mongodb",
+    "notes",
+    "rest-api"
+  ],
   "author": "",
   "license": "ISC",
+  "engines": {
+    "node": ">=20.19"
+  },
   "type": "commonjs",
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -24,6 +32,6 @@
     "mongoose": "^9.12.2"
   },
   "devDependencies": {
-    "mongodb-memory-server": "^11.3.0"
+    "mongodb-memory-server": "^12.1.0"
   }
 }
