@@ -1,260 +1,290 @@
-# Secure Note-Taking REST API
+# Secure Notes — Backend API
 
-A secure, modular note-taking application built with Node.js, Express.js, MongoDB, and Mongoose. The project follows MVC architecture, includes JWT-based authentication, role-based permission checks, pagination, database indexing, and aggregation endpoints for the required interview assignment.
+A full-stack note management application with a REST API built using Node.js, Express, MongoDB, and Mongoose. The API supports user accounts, private notes, and administrator tools.
 
-## Features
+## Project Links
 
-- User registration and login with JWT authentication
-- Password hashing with bcryptjs
-- Role-based access control with `user` and `admin`
-- Note CRUD restricted to note owners
-- Admin user management and admin note visibility
-- Pagination for every list route
-- Database indexes created via `schema.index()`
-- Aggregation for grouping users by interests
-- Aggregation with `$lookup` for user posts
-- Helmet-based security headers
-- Rate limiting on auth routes
-- CORS configuration
-- Centralized error handling and validation
-- Minimal frontend using HTML/CSS/Vanilla JavaScript
+| Resource | Link |
+|---|---|
+| Live application | https://cerulean-starburst-490a40.netlify.app/ |
+| Frontend source code | https://github.com/2021331100/secure-notes-frontend |
+| Backend source code | https://github.com/2021331100/Assignment-Noteapp |
+| Live API base URL | https://secure-notes-api-u0nq.onrender.com |
+| API health check | https://secure-notes-api-u0nq.onrender.com/health |
+| Backend README | https://github.com/2021331100/Assignment-Noteapp/blob/production-hardening/README.md |
+| Frontend README | https://github.com/2021331100/secure-notes-frontend/blob/main/README.md |
+
+The health check should return `status: "ok"` and `database: "connected"`.
+
+## What the Application Does
+
+Users can create an account, sign in, and manage their own notes. Administrators have additional access to manage user accounts and view notes across the application.
+
+### User features
+- Register and sign in.
+- Create a note.
+- View a list of personal notes.
+- View, edit, and delete an individual personal note.
+- View the signed-in user's profile.
+
+### Administrator features
+- Sign in with an administrator account.
+- View all registered users.
+- Create, view, update, and delete user accounts.
+- View notes belonging to all users.
+- Group users by their interests.
+
+### Security and reliability
+- Passwords are hashed before storage.
+- JWT bearer tokens protect private API routes.
+- Role checks restrict administrator routes.
+- Users can only access their own notes.
+- Request validation, rate limiting, Helmet security headers, and CORS origin checks are enabled.
+- MongoDB stores application data.
 
 ## Technology Stack
 
-- Node.js
-- Express.js
-- MongoDB
-- Mongoose
-- JWT
-- bcryptjs
-- Helmet
-- CORS
-- express-rate-limit
-- HTML, CSS, and Vanilla JavaScript
+- **Frontend:** HTML, CSS, JavaScript
+- **Backend:** Node.js, Express.js
+- **Database:** MongoDB Atlas, Mongoose
+- **Authentication:** JSON Web Tokens (JWT)
+- **Password hashing:** bcryptjs
+- **Hosting:** Netlify (frontend), Render (backend)
 
-## Folder Structure
+## How to Use the Live Application
 
-```text
-.
-├── .env
-├── .env.example
-├── .gitignore
-├── README.md
-├── package.json
-├── server.js
-├── public/
-│   ├── app.js
-│   ├── index.html
-│   └── styles.css
-├── src/
-│   ├── app.js
-│   ├── config/
-│   │   └── db.js
-│   ├── controllers/
-│   │   ├── adminController.js
-│   │   ├── authController.js
-│   │   ├── noteController.js
-│   │   └── userController.js
-│   ├── middleware/
-│   │   ├── authMiddleware.js
-│   │   └── errorHandler.js
-│   ├── models/
-│   │   ├── Note.js
-│   │   ├── Post.js
-│   │   └── User.js
-│   ├── routes/
-│   │   ├── adminRoutes.js
-│   │   ├── authRoutes.js
-│   │   ├── noteRoutes.js
-│   │   └── userRoutes.js
-│   ├── utils/
-│   │   ├── AppError.js
-│   │   ├── asyncHandler.js
-│   │   └── pagination.js
-│   └── validators/
-│       ├── adminValidator.js
-│       ├── authValidator.js
-│       └── noteValidator.js
-└── tests/
-    └── api.test.js
+1. Open the [live application](https://cerulean-starburst-490a40.netlify.app/).
+2. Choose **Register** to create a regular user account.
+3. Sign in with the email and password used during registration.
+4. Create notes from the notes dashboard.
+5. Select a note to view or edit it. Use the delete action to remove a note.
+6. Sign out when finished.
+
+A regular registration creates a normal user account. It does not create an administrator account.
+
+## Roles and Permissions
+
+| Action | User | Admin |
+|---|:---:|:---:|
+| Register and sign in | Yes | Yes |
+| Create notes | Yes | Yes |
+| View own notes | Yes | Yes |
+| Update own notes | Yes | Yes |
+| Delete own notes | Yes | Yes |
+| List all users | No | Yes |
+| Create, update, and delete users | No | Yes |
+| View all users' notes | No | Yes |
+| Group users by interests | No | Yes |
+
+The server checks permissions. Hiding an administrator page in the frontend does not replace the server-side permission checks.
+
+## API Reference
+
+All endpoints use this live base URL:
+
+```
+https://secure-notes-api-u0nq.onrender.com
 ```
 
-## Installation
+For protected endpoints, send the token returned by login in the request header:
 
-```bash
-npm install
 ```
-
-## Environment Setup
-
-Copy `.env.example` into `.env` and update the values.
-
-```bash
-cp .env.example .env
+Authorization: Bearer YOUR_ACCESS_TOKEN
 ```
-
-Required variables:
-
-```env
-PORT=3000
-MONGODB_URI=mongodb+srv://<username>:<password>@cluster.example.mongodb.net/note_app
-JWT_SECRET=replace_with_a_long_random_secret
-JWT_EXPIRES_IN=7d
-NODE_ENV=development
-```
-
-## Database Setup
-
-1. Make sure MongoDB is running or your MongoDB Atlas connection string is valid.
-2. The app connects using `MONGODB_URI`.
-
-## Authentication and Authorization
-
-### Admin account bootstrap
-
-No default admin email or password is shipped with this repository. To create the first admin account, set `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optionally `ADMIN_NAME` as private environment variables in your deployment environment. Use a unique, strong password and never commit these values to Git.
-
-### JWT usage
-
-After successful login or registration, the API returns a JWT bearer token. Clients must send it with the `Authorization: Bearer <token>` header.
-
-### Role permissions
-
-- `user`
-  - Register
-  - Log in
-  - View own profile
-  - Create notes
-  - List own notes
-  - View own note
-  - Update own note
-  - Delete own note
-- `admin`
-  - All user permissions
-  - Create users
-  - List all users
-  - View user profiles
-  - Update users
-  - Delete users
-  - View all notes
-  - View user grouping by interests
-
-### Security notes
-
-- Passwords are never returned in responses.
-- Passwords are hashed with bcryptjs before persistence.
-- Normal users cannot assign themselves the admin role during registration.
-- Admin-only routes enforce fresh DB role checks.
-- A Bearer token approach is used instead of cookies for simplicity and compatibility, but cookies would require CSRF protection and secure cookie flags in production if chosen.
-
-## API Endpoints
 
 ### Authentication
 
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `GET /api/auth/me`
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/api/auth/register` | Public | Create a regular user account |
+| POST | `/api/auth/login` | Public | Sign in and receive an access token |
+| GET | `/api/auth/me` | Signed-in user | Get the current user's profile |
 
-### Notes
-
-- `POST /api/notes`
-- `GET /api/notes`
-- `GET /api/notes/:id`
-- `PUT /api/notes/:id`
-- `DELETE /api/notes/:id`
-
-### Admin
-
-- `POST /api/admin/users`
-- `GET /api/admin/users`
-- `GET /api/admin/users/:id`
-- `PUT /api/admin/users/:id`
-- `DELETE /api/admin/users/:id`
-- `GET /api/admin/notes`
-- `GET /api/admin/users/group-by-interests`
-
-### Posts
-
-- `GET /api/users/:userId/posts`
-
-## Pagination
-
-All list endpoints support pagination:
-
-```text
-?page=1&limit=10
-```
-
-Response structure:
+Example registration body:
 
 ```json
 {
-  "page": 1,
-  "limit": 10,
-  "totalRecords": 42,
-  "totalPages": 5,
-  "data": []
+  "name": "Test User",
+  "email": "user@example.com",
+  "password": "Use-a-strong-password",
+  "interests": ["reading", "coding"]
 }
 ```
 
-## Indexing Strategy
+Example login body:
 
-The app explicitly uses `schema.index()` to define the necessary compound indexes:
-
-### User indexes
-
-- `email` unique index for login and duplicate check prevention
-- `{ createdAt: -1, _id: -1 }` for admin user listing and consistent sorting
-
-### Note indexes
-
-- `{ userId: 1, createdAt: -1, _id: -1 }` for listing a user's notes with pagination and sorting
-- `{ createdAt: -1, _id: -1 }` for admin-wide note listing
-
-### Post index
-
-- `{ userId: 1, createdAt: -1, _id: -1 }` for the user posts lookup pipeline and pagination within `$lookup`
-
-These indexes are intentionally kept minimal and directly support required query and sorting behavior.
-
-## Aggregation Pipelines
-
-### 1) Group users by interests
-
-This route uses a single `User.aggregate()` call with:
-
-- `$unwind`
-- `$group`
-- `$push`
-- `$sort`
-
-It returns the users grouped by interest.
-
-### 2) User posts lookup
-
-This route uses a single `User.aggregate()` pipeline with a `$lookup` stage to join the `posts` collection by `userId`. It sorts posts by `createdAt` descending and `_id` descending and paginates inside the pipeline.
-
-## Running the App
-
-```bash
-npm start
+```json
+{
+  "email": "user@example.com",
+  "password": "Use-a-strong-password"
+}
 ```
 
-For local development:
+Use the exact field names shown in the examples. The server does not allow public registration to grant administrator privileges.
+
+### Notes
+
+All note endpoints require a valid User or Admin token. A user can access only their own notes.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/notes` | Create a note |
+| GET | `/api/notes` | List your notes |
+| GET | `/api/notes/:id` | Get one of your notes |
+| PUT | `/api/notes/:id` | Update one of your notes |
+| DELETE | `/api/notes/:id` | Delete one of your notes |
+
+Use **PUT** to update a note. The documented update route is not PATCH.
+
+### Administrator
+
+Every endpoint in this section requires an Admin token.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/admin/users` | Create a user |
+| GET | `/api/admin/users` | List all users |
+| GET | `/api/admin/users/:id` | View one user |
+| PUT | `/api/admin/users/:id` | Update a user |
+| DELETE | `/api/admin/users/:id` | Delete a user |
+| GET | `/api/admin/notes` | View all users' notes |
+| GET | `/api/admin/users/group-by-interests` | Group users by interests |
+
+### Other endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/users/:userId/posts` | Get posts for a user (requires sign-in) |
+| GET | `/health` | Check API and database status |
+
+List endpoints support pagination with query parameters such as `?page=1&limit=10`.
+
+## Administrator Account Setup
+
+The public Register page creates a regular user. Administrator accounts are created separately by the project owner using the backend's one-time seed command.
+
+From the backend project directory, install dependencies and set the required environment values in your local terminal:
+
+```bash
+npm install
+
+ADMIN_NAME="Assignment Admin" \
+ADMIN_EMAIL="your-admin-email@example.com" \
+ADMIN_PASSWORD="Choose-a-unique-password-of-12-chars-or-more" \
+MONGODB_URI="your-production-mongodb-connection-string" \
+npm run seed:admin
+```
+
+Replace the example values with your own. Use the same MongoDB database configured for the deployed API. The password must be at least 12 characters. The seed command will not convert an existing regular account into an administrator; use a separate email address.
+
+After the command succeeds, remove the temporary environment values from your terminal session. Never add real passwords, database connection strings, or tokens to this repository.
+
+### Administrator sign-in
+
+Use the administrator email and password created by the seed command on the application's sign-in page. The server returns an access token for that account. Administrator pages and API routes are available only when the signed-in account has the Admin role.
+
+Do not publish administrator credentials in this README. If an evaluator needs access, provide a dedicated test account through a private channel and disable or rotate it after evaluation.
+
+## Run the Backend Locally
+
+### Requirements
+- Node.js (LTS version recommended)
+- npm
+- A MongoDB database (MongoDB Atlas or local MongoDB)
+
+### Install
+
+```bash
+git clone https://github.com/2021331100/Assignment-Noteapp.git
+cd Assignment-Noteapp
+npm install
+```
+
+Create a `.env` file in the project root:
+
+```env
+NODE_ENV=development
+PORT=3000
+MONGODB_URI=your_mongodb_connection_string
+JWT_SECRET=replace_with_a_random_secret_of_at_least_32_characters
+CORS_ORIGIN=http://localhost:5500
+TRUST_PROXY_HOPS=0
+```
+
+Start the development server:
 
 ```bash
 npm run dev
 ```
 
-## Testing
+The API will run at `http://localhost:3000`. Check `http://localhost:3000/health` to confirm the database connection.
 
-The project includes a Node.js test suite covering registration, login, auth, user permissions, note ownership checks, admin access, pagination, and aggregation behavior.
+## Deployment and Configuration
 
-```bash
-npm test
-```
+The deployed frontend is hosted on Netlify and the API is hosted on Render.
 
-## Notes
+The Render service needs these environment variables:
 
-- The application uses a Bearer token pattern in the API and therefore is designed to work with a frontend that stores the token in memory or localStorage.
-- If a cookie-based auth model is chosen later, CSRF protection and secure cookie flags should be added at that time.
+| Variable | Purpose |
+|---|---|
+| `NODE_ENV` | Set to `production` |
+| `MONGODB_URI` | MongoDB connection string |
+| `JWT_SECRET` | Private signing secret, at least 32 characters |
+| `CORS_ORIGIN` | Exact frontend origin: `https://cerulean-starburst-490a40.netlify.app` |
+| `TRUST_PROXY_HOPS` | Proxy hop count configured for the hosting setup |
+
+Do not add a trailing slash to the `CORS_ORIGIN` value. If another frontend domain is used, add its exact origin as a comma-separated value. Redeploy the backend after changing environment variables.
+
+## Testing with Postman
+
+1. Open the [live API base URL](https://secure-notes-api-u0nq.onrender.com).
+2. Send a POST request to `/api/auth/register` with a new user's JSON details.
+3. Send a POST request to `/api/auth/login` with that user's email and password.
+4. Copy the returned access token.
+5. For private routes, choose **Authorization → Bearer Token** in Postman and paste the token.
+6. Test the note routes using the User token.
+7. Sign in with a separately created Admin account and use its token to test the Admin routes.
+
+### Expected access responses
+
+| Situation | Expected status |
+|---|---|
+| Protected route without a token | 401 Unauthorized |
+| Invalid or expired token | 401 Unauthorized |
+| Normal user calls an Admin route | 403 Forbidden |
+| Request data fails validation | 400 Bad Request (or the validation response defined by the API) |
+| Successful creation | Usually 201 Created |
+| Successful read or update | Usually 200 OK |
+| Successful deletion | Usually 200 OK or 204 No Content, depending on the route |
+
+Use test accounts and disposable test records when checking update and delete operations.
+
+## Troubleshooting
+
+**The application says it cannot connect to the API**
+- Open the [API health check](https://secure-notes-api-u0nq.onrender.com/health).
+- Confirm the response says the database is connected.
+- Check the Render service status and logs.
+
+**The browser reports a CORS error**
+- Confirm the Netlify site URL is exactly listed in Render's `CORS_ORIGIN` variable.
+- Do not include a trailing slash or an `/api` suffix in the origin.
+- Save the environment variable and wait for the Render deployment to finish.
+
+**The first API request takes a while**
+- A free hosting service may sleep after a period without requests. The first request can take longer while it starts.
+
+**A normal user cannot open the Admin page**
+- This is expected. Sign in with an account whose database role is `admin`.
+
+## Important Security Notes
+
+- Never commit `.env` files or real credentials.
+- Do not share access tokens.
+- Use a unique administrator password.
+- Do not use personal or production administrator credentials for demonstrations.
+- Only test with accounts and data you are authorized to use.
+
+## License
+
+See the repository for license information.

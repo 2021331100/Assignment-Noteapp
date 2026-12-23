@@ -10,6 +10,11 @@ const getUserPosts = async (req, res, next) => {
       return next(new AppError('Invalid user ID format.', 400));
     }
 
+    // The response includes the user's email and role, so only that user or an admin may read it.
+    if (req.user.role !== 'admin' && String(req.user._id) !== req.params.userId.toLowerCase()) {
+      return next(new AppError('Forbidden: you can only view your own posts.', 403));
+    }
+
     const { page, limit, skip } = parsePagination(req.query, 50);
 
     const [userWithPosts] = await User.aggregate([

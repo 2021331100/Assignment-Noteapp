@@ -1,56 +1,38 @@
-require('dotenv').config();
-
 const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
-
-let memoryServer;
+const User = require('../models/User');
+const Note = require('../models/Note');
+const Post = require('../models/Post');
 
 const connectDB = async () => {
   mongoose.set('strictQuery', true);
 
-  const configuredURI = process.env.MONGODB_URI || process.env.MONGO_URI;
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    throw new Error('MONGODB_URI is required. Refusing to start without a persistent database.');
+  }
 
-  try {
-    if (configuredURI) {
-      await mongoose.connect(configuredURI, {
-        autoIndex: true,
-      });
-      console.log('MongoDB connected successfully with configured URI.');
-      return;
+  await mongoose.connect(uri, {
+    autoIndex: process.env.NODE_ENV !== 'production',
+    serverSelectionTimeoutMS: 10000,
+  });
+
+  console.log(JSON.stringify({ level: 'info', event: 'database_connected' }));
+};
+
+// autoIndex is off in production, so indexes (including the unique email index)
+// have to be built explicitly. A failure, for example because duplicate emails
+// already exist, is logged loudly but does not take a running service down.
+const ensureIndexes = async () => {
+  for (const model of [User, Note, Post]) {
+    try {
+      await model.createIndexes();
+    } catch (error) {
+      console.error(JSON.stringify({
+        level: 'error', event: 'index_build_failed', model: model.modelName, message: error.message,
+      }));
     }
-
-    const localFallbackURI = 'mongodb://127.0.0.1:27017/note_app';
-    await mongoose.connect(localFallbackURI, {
-      autoIndex: true,
-    });
-    console.log('MongoDB connected successfully with local fallback URI.');
-  } catch (error) {
-    const message = error && error.message ? error.message : '';
-    const shouldUseMemoryFallback = !configuredURI || /ENOTFOUND|ECONNREFUSED|ECONNRESET|querySrv|bad auth|authentication failed/i.test(message);
-
-    if (!shouldUseMemoryFallback) {
-      throw error;
-    }
-
-    if (!memoryServer) {
-      memoryServer = await MongoMemoryServer.create({
-        binary: {
-          version: '7.0.14',
-        },
-        instance: {
-          dbName: 'note_app',
-        },
-      });
-    }
-
-    const uri = memoryServer.getUri();
-    process.env.MONGODB_URI = uri;
-    await mongoose.connect(uri, {
-      autoIndex: true,
-    });
-
-    console.log('MongoDB connected successfully with in-memory fallback.');
   }
 };
 
 module.exports = connectDB;
+module.exports.ensureIndexes = ensureIndexes;

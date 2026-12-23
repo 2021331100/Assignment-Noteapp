@@ -14,6 +14,7 @@ const noteSchema = new mongoose.Schema(
       required: [true, 'Content is required.'],
       trim: true,
       minlength: [5, 'Content must be at least 5 characters.'],
+      maxlength: [50000, 'Content cannot exceed 50000 characters.'],
     },
     userId: {
       type: mongoose.Schema.Types.ObjectId,

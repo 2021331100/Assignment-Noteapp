@@ -59,7 +59,7 @@ const listUsers = async (req, res, next) => {
         .sort({ createdAt: -1, _id: -1 })
         .skip(skip)
         .limit(limit)
-        .select('-password')
+        .select('-password -passwordChangedAt')
         .lean(),
       User.countDocuments(),
     ]);
@@ -122,6 +122,9 @@ const updateUser = async (req, res, next) => {
       if (!['user', 'admin'].includes(role)) {
         return next(new AppError('Role must be either user or admin.', 400));
       }
+      if (role !== 'admin' && user._id.equals(req.user._id)) {
+        return next(new AppError('You cannot remove your own admin role.', 400));
+      }
       user.role = role;
     }
 
@@ -154,6 +157,10 @@ const deleteUser = async (req, res, next) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return next(new AppError('Invalid user ID format.', 400));
+    }
+
+    if (req.user._id.equals(req.params.id)) {
+      return next(new AppError('You cannot delete your own account.', 400));
     }
 
     const user = await User.findByIdAndDelete(req.params.id);

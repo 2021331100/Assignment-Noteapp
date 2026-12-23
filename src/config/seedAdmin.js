@@ -1,45 +1,50 @@
+const mongoose = require('mongoose');
 const User = require('../models/User');
+const connectDB = require('./db');
 
-// Creates the initial admin only when explicit credentials are supplied
-// through private environment variables. Never ship default credentials.
-const createDefaultAdmin = async () => {
-  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD;
+const createAdmin = async () => {
+  const { ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME } = process.env;
 
-  if (!adminEmail && !adminPassword) {
-    console.log('Admin bootstrap skipped: ADMIN_EMAIL and ADMIN_PASSWORD are not configured.');
-    return null;
+  if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
+    throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD before running npm run seed:admin.');
+  }
+  if (ADMIN_PASSWORD.length < 12 || ADMIN_PASSWORD === 'Admin@123') {
+    throw new Error('ADMIN_PASSWORD must be a unique password with at least 12 characters.');
   }
 
-  if (!adminEmail || !adminPassword) {
-    throw new Error('Both ADMIN_EMAIL and ADMIN_PASSWORD must be configured for admin bootstrap.');
-  }
+  await connectDB();
 
-  if (adminPassword.length < 16) {
-    throw new Error('ADMIN_PASSWORD must be at least 16 characters long.');
-  }
+  const email = ADMIN_EMAIL.trim().toLowerCase();
+  const existing = await User.findOne({ email });
 
-  const existingUser = await User.findOne({ email: adminEmail });
-
-  if (existingUser) {
-    if (existingUser.role !== 'admin') {
-      throw new Error('ADMIN_EMAIL belongs to an existing non-admin user. Refusing to promote that account.');
+  if (existing) {
+    if (existing.role !== 'admin') {
+      throw new Error('That email already belongs to a non-admin user. Choose a separate admin email.');
     }
-
-    console.log('Configured admin account already exists.');
-    return existingUser;
+    console.log(JSON.stringify({ level: 'info', event: 'admin_already_exists', email }));
+    return;
   }
 
   const admin = await User.create({
-    name: process.env.ADMIN_NAME || 'Admin User',
-    email: adminEmail,
-    password: adminPassword,
+    name: ADMIN_NAME || 'Admin',
+    email,
+    password: ADMIN_PASSWORD,
     role: 'admin',
     interests: ['coding', 'security'],
   });
 
-  console.log('Initial admin account created.');
-  return admin;
+  console.log(JSON.stringify({ level: 'info', event: 'admin_created', email: admin.email }));
 };
 
-module.exports = createDefaultAdmin;
+if (require.main === module) {
+  createAdmin()
+    .catch((error) => {
+      console.error(JSON.stringify({ level: 'error', event: 'admin_seed_failed', message: error.message }));
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await mongoose.disconnect();
+    });
+}
+
+module.exports = createAdmin;

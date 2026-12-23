@@ -2,14 +2,23 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
 
+// These tests erase every collection. They must never see the database in .env,
+// so the settings are fixed here, before src/app loads dotenv.
+process.env.NODE_ENV = 'test';
+process.env.JWT_SECRET = 'test-only-secret-that-is-long-enough-1234567890';
+process.env.CORS_ORIGIN = 'http://localhost:3000';
+process.env.AUTH_RATE_LIMIT_MAX = '100';
+process.env.MONGODB_URI = 'mongodb://set-in-before-hook.invalid/test';
+
 const app = require('../src/app');
 const connectDB = require('../src/config/db');
 const User = require('../src/models/User');
 const Note = require('../src/models/Note');
 const Post = require('../src/models/Post');
 
-const PORT = 4300;
+let memoryServer;
 let server;
+let baseUrl;
 let userToken;
 let adminToken;
 let normalUserId;
@@ -23,7 +32,7 @@ const request = async (path, method = 'GET', payload = null, token = null) => {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(`http://localhost:${PORT}${path}`, {
+  const response = await fetch(`${baseUrl}${path}`, {
     method,
     headers,
     body: payload ? JSON.stringify(payload) : undefined,
@@ -39,7 +48,18 @@ const request = async (path, method = 'GET', payload = null, token = null) => {
 };
 
 test.before(async () => {
+  if (process.env.TEST_MONGODB_URI) {
+    const databaseName = new URL(process.env.TEST_MONGODB_URI).pathname.slice(1);
+    assert.match(databaseName, /test/, 'TEST_MONGODB_URI must name a database containing "test".');
+    process.env.MONGODB_URI = process.env.TEST_MONGODB_URI;
+  } else {
+    const { MongoMemoryServer } = require('mongodb-memory-server');
+    memoryServer = await MongoMemoryServer.create();
+    process.env.MONGODB_URI = memoryServer.getUri('secure_notes_test');
+  }
+
   await connectDB();
+  await connectDB.ensureIndexes();
   await Promise.all([
     User.deleteMany({}),
     Note.deleteMany({}),
@@ -47,8 +67,9 @@ test.before(async () => {
   ]);
 
   await new Promise((resolve) => {
-    server = app.listen(PORT, resolve);
+    server = app.listen(0, resolve);
   });
+  baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
 
 test.after(async () => {
@@ -62,6 +83,7 @@ test.after(async () => {
   }
 
   await mongoose.disconnect();
+  if (memoryServer) await memoryServer.stop();
 });
 
 test('register normal user and reject admin assignment during registration', async () => {
@@ -215,4 +237,53 @@ test('duplicate emails and invalid credentials return the correct errors', async
   });
 
   assert.equal(invalidLogin.status, 401);
+});
+
+test('missing and malformed bodies return 400, not 500', async () => {
+  const empty = await fetch(`${baseUrl}/api/auth/login`, { method: 'POST' });
+  assert.equal(empty.status, 400);
+
+  const malformed = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"email":',
+  });
+  assert.equal(malformed.status, 400);
+
+  const tooLong = await request('/api/notes', 'POST', { title: 'Long', content: 'x'.repeat(50001) }, userToken);
+  assert.equal(tooLong.status, 400);
+});
+
+test('unknown origins are refused with 403', async () => {
+  const response = await fetch(`${baseUrl}/health`, { headers: { Origin: 'https://evil.example' } });
+  assert.equal(response.status, 403);
+});
+
+test('a user cannot read another user\'s profile through the posts route', async () => {
+  const other = await request(`/api/users/${adminUserId}/posts`, 'GET', null, userToken);
+  assert.equal(other.status, 403);
+
+  const asAdmin = await request(`/api/users/${normalUserId}/posts`, 'GET', null, adminToken);
+  assert.equal(asAdmin.status, 200);
+});
+
+test('an admin cannot delete or demote their own account', async () => {
+  const removed = await request(`/api/admin/users/${adminUserId}`, 'DELETE', null, adminToken);
+  assert.equal(removed.status, 400);
+  const demoted = await request(`/api/admin/users/${adminUserId}`, 'PUT', { role: 'user' }, adminToken);
+  assert.equal(demoted.status, 400);
+});
+
+test('the database itself enforces unique emails', async () => {
+  const indexes = await User.collection.indexes();
+  assert.ok(indexes.some((index) => index.key.email === 1 && index.unique));
+});
+
+test('changing a password invalidates tokens issued earlier', async () => {
+  await new Promise((resolve) => { setTimeout(resolve, 1100); });
+  const update = await request(`/api/admin/users/${normalUserId}`, 'PUT', { password: 'new-password-1' }, adminToken);
+  assert.equal(update.status, 200);
+  assert.equal((await request('/api/auth/me', 'GET', null, userToken)).status, 401);
+
+  const login = await request('/api/auth/login', 'POST', { email: 'alice@example.com', password: 'new-password-1' });
+  assert.equal(login.status, 200);
+  assert.equal((await request('/api/auth/me', 'GET', null, login.body.token)).status, 200);
 });

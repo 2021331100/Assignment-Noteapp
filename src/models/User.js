@@ -23,6 +23,9 @@ const userSchema = new mongoose.Schema(
       minlength: [6, 'Password must be at least 6 characters.'],
       select: false,
     },
+    passwordChangedAt: {
+      type: Date,
+    },
     role: {
       type: String,
       enum: ['user', 'admin'],
@@ -51,6 +54,7 @@ userSchema.pre('save', async function hashPassword() {
 
   const salt = await bcrypt.genSalt(12);
   this.password = await bcrypt.hash(this.password, salt);
+  if (!this.isNew) this.passwordChangedAt = new Date();
 });
 
 userSchema.pre('findOneAndUpdate', async function hashUpdatedPassword() {
@@ -62,6 +66,7 @@ userSchema.pre('findOneAndUpdate', async function hashUpdatedPassword() {
 
   const salt = await bcrypt.genSalt(12);
   update.$set.password = await bcrypt.hash(update.$set.password, salt);
+  update.$set.passwordChangedAt = new Date();
 });
 
 userSchema.index({ email: 1 }, { unique: true });
